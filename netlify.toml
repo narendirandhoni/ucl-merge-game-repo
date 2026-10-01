@@ -5,6 +5,13 @@
   publish = "."
   command = ""
 
+# Pinned so the dependency install is not at the mercy of whatever Node the
+# build image defaults to. @netlify/blobs 11 needs Node 22.12+, which is why
+# this project stays on the 10.x line as well.
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--no-audit --no-fund"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

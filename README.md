@@ -36,10 +36,13 @@ the three cloud platforms, the two data platforms, and the two things they build
 
 ## Players and the leaderboard
 
+There is **one game mode — the 90 second sprint — and one leaderboard.** Everyone plays the
+same round under the same clock, so every score on the board is directly comparable.
+
 Every player enters their **name and division before playing**, which is what makes the
 leaderboard useful at a conference: each row shows who scored it, which division they are
-from, and how many times they completed UCL. The board keeps the top 25 per mode and is never
-cleared from inside the game, so it accumulates across the whole event.
+from, and how many times they completed UCL. The board keeps the top 25 and is never cleared
+from inside the game, so it accumulates across the whole event.
 
 **One board across every device.** Scores are posted to a small serverless function
 (`netlify/functions/scores.mjs`) backed by Netlify Blobs, so a score set on someone's phone
@@ -89,6 +92,11 @@ npx netlify dev
 4. Netlify installs `@netlify/blobs` and deploys `/api/scores` automatically. Netlify Blobs
    needs no setup or API key — it is provisioned per site.
 
+`netlify.toml` pins `NODE_VERSION = "22"`, and `package-lock.json` is committed, so the
+install step is reproducible rather than depending on the build image defaults. If you ever
+bump `@netlify/blobs` past 10.x, note that 11.x requires Node 22.12 or newer — an install
+failing at the **Install dependencies** stage is almost always that mismatch.
+
 Every push redeploys. The free tier covers a conference booth comfortably.
 
 ### Netlify Drop — fastest, but per-device scores only
@@ -113,7 +121,6 @@ porting, since `scores.mjs` is written against Netlify Functions and Netlify Blo
   portrait-first and touch-driven.
 - Keep a laptop or large screen on the desktop layout: it shows a bigger board, the tile
   guide on the left, and a side panel with the division counts, top three scores and rules.
-- Run **90s sprint** for walk-ups and **Endless** for anyone chasing a high score.
 - Phones and the booth laptop share one leaderboard on a git-connected deploy. Leave the
   leaderboard open on a big screen between players.
 - **Scores cannot be trusted.** They are posted from the browser, so anyone who opens the
@@ -131,7 +138,7 @@ porting, since `scores.mjs` is written against Netlify Functions and Netlify Blo
 | `styles.css` | Dark UCL theme, phone layout, desktop side panel and tile guide |
 | `game.js` | Physics, merge rules, divisions, rendering, input, sound, scores |
 | `netlify/functions/scores.mjs` | `/api/scores` — the shared leaderboard |
-| `package.json` | Exists only so Netlify installs `@netlify/blobs` for the function |
+| `package.json`, `package-lock.json` | Exist only so Netlify installs `@netlify/blobs` |
 | `tiles/` | Platform logos |
 | `ucl-logo.png` | UCL wordmark, also keyed into the unify animation |
 | `netlify.toml` | Publish directory, functions directory and security headers |

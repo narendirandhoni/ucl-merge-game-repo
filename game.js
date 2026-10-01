@@ -207,7 +207,6 @@
   var uclEvent = null;
 
   var state = 'menu';
-  var mode = 'sprint';
 
   var score = 0;
   var timeLeft = SPRINT_SECONDS;
@@ -237,11 +236,10 @@
    * Persistence — leaderboard and division standings
    * ------------------------------------------------------------------ */
 
-  var STORE_KEY = 'unifymerge.v2';
+  var STORE_KEY = 'unifymerge.v3';
 
   var store = {
-    sprint: [],
-    endless: [],
+    scores: [],
     divisionTotals: [0, 0, 0, 0],
     lastName: '',
     lastDivision: 0
@@ -252,8 +250,7 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return;
       var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.sprint)) store.sprint = parsed.sprint;
-      if (Array.isArray(parsed.endless)) store.endless = parsed.endless;
+      if (Array.isArray(parsed.scores)) store.scores = parsed.scores;
       if (Array.isArray(parsed.divisionTotals) && parsed.divisionTotals.length === 4) {
         store.divisionTotals = parsed.divisionTotals;
       }
@@ -279,9 +276,8 @@
 
   function adoptBoard(board) {
     if (!board || typeof board !== 'object') return false;
-    if (!Array.isArray(board.sprint) || !Array.isArray(board.endless)) return false;
-    store.sprint = board.sprint;
-    store.endless = board.endless;
+    if (!Array.isArray(board.scores)) return false;
+    store.scores = board.scores;
     if (Array.isArray(board.divisionTotals) && board.divisionTotals.length === 4) {
       store.divisionTotals = board.divisionTotals;
     }
@@ -320,7 +316,6 @@
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        mode: mode,
         name: store.lastName,
         division: store.lastDivision,
         score: value,
@@ -345,12 +340,11 @@
   }
 
   function bestScore() {
-    var list = store[mode];
-    return list.length ? list[0].score : 0;
+    return store.scores.length ? store.scores[0].score : 0;
   }
 
   function submitScore(value, uclCount) {
-    var list = store[mode];
+    var list = store.scores;
     var entry = {
       name: store.lastName,
       division: store.lastDivision,
@@ -360,9 +354,9 @@
     };
     list.push(entry);
     list.sort(function (a, b) { return b.score - a.score; });
-    store[mode] = list.slice(0, LEADERBOARD_SIZE);
+    store.scores = list.slice(0, LEADERBOARD_SIZE);
     saveStore();
-    return store[mode].indexOf(entry) + 1 || 0;
+    return store.scores.indexOf(entry) + 1 || 0;
   }
 
   /* ------------------------------------------------------------------ *
@@ -1243,10 +1237,9 @@
   }
 
   // reuseIdentity is for restart and replay, where the player already signed in.
-  function startGame(nextMode, reuseIdentity) {
+  function startGame(reuseIdentity) {
     if (!(reuseIdentity && store.lastName) && !captureIdentity()) return;
 
-    mode = nextMode;
     bodies = [];
     particles = [];
     floaters = [];
@@ -1271,7 +1264,6 @@
     aimX = W / 2;
     state = 'playing';
 
-    elTimerWrap.hidden = mode !== 'sprint';
     elPause.hidden = false;
     hideOverlays();
     audio.unlock();
@@ -1299,7 +1291,7 @@
       overStatus.classList.remove('is-shared');
       pushScoreRemote(score, stats.ucl, divisionCounts.slice()).then(function (ok) {
         if (ok) {
-          var index = store[mode].findIndex(function (entry) {
+          var index = store.scores.findIndex(function (entry) {
             return entry.name === store.lastName && entry.score === score;
           });
           $('over-rank').textContent = index >= 0 ? '#' + (index + 1) : '—';
@@ -1353,10 +1345,8 @@
   function updateRound(dt) {
     if (dropTimer > 0) dropTimer = Math.max(0, dropTimer - dt);
 
-    if (mode === 'sprint') {
-      timeLeft = Math.max(0, timeLeft - dt);
-      if (timeLeft <= 0) { endRound('time'); return; }
-    }
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timeLeft <= 0) { endRound('time'); return; }
 
     var overflowing = bodies.some(function (b) {
       if (b.y - b.r > dangerY) return false;
@@ -1434,7 +1424,6 @@
   }
 
   function updateTimerDisplay() {
-    if (mode !== 'sprint') return;
     var total = Math.ceil(timeLeft);
     var m = Math.floor(total / 60);
     var s = total % 60;
@@ -1645,10 +1634,10 @@
 
     var title = document.createElement('span');
     title.className = 'minirank-title';
-    title.textContent = 'Top ' + (mode === 'sprint' ? '90s sprint' : 'endless');
+    title.textContent = 'Top 90s sprint';
     container.appendChild(title);
 
-    var list = store[mode].slice(0, 3);
+    var list = store.scores.slice(0, 3);
     if (!list.length) {
       var empty = document.createElement('span');
       empty.className = 'minirank-empty';
@@ -1715,10 +1704,8 @@
    * Leaderboard UI
    * ------------------------------------------------------------------ */
 
-  var boardTab = 'sprint';
-
   function renderLeaderboard() {
-    var list = store[boardTab];
+    var list = store.scores;
     var target = $('score-list');
     target.innerHTML = '';
 
@@ -1764,10 +1751,6 @@
   // keepRound is for the pause screen, where the round is already suspended and
   // closing the leaderboard should drop the player back into it.
   function openLeaderboard(keepRound) {
-    boardTab = mode;
-    Array.prototype.forEach.call($('board-tabs').children, function (tab) {
-      tab.classList.toggle('is-active', tab.dataset.board === boardTab);
-    });
     renderLeaderboard();
     updateBoardStatus();
     if (state === 'playing') pauseGame(true);
@@ -1862,10 +1845,9 @@
     else if (event.key === 'Escape') pauseGame(false);
   });
 
-  $('btn-play-sprint').addEventListener('click', function () { startGame('sprint'); });
-  $('btn-play-endless').addEventListener('click', function () { startGame('endless'); });
+  $('btn-play-sprint').addEventListener('click', function () { startGame(false); });
   $('start-name').addEventListener('keydown', function (event) {
-    if (event.key === 'Enter') startGame('sprint');
+    if (event.key === 'Enter') startGame(false);
   });
   $('start-name').addEventListener('input', function () { $('start-error').hidden = true; });
 
@@ -1873,9 +1855,9 @@
   $('btn-help-close').addEventListener('click', function () { showOverlay('start'); });
   $('btn-pause').addEventListener('click', function () { pauseGame(false); });
   $('btn-resume').addEventListener('click', resumeGame);
-  $('btn-restart').addEventListener('click', function () { startGame(mode, true); });
+  $('btn-restart').addEventListener('click', function () { startGame(true); });
   $('btn-quit').addEventListener('click', function () { state = 'playing'; endRound('overflow'); });
-  $('btn-again').addEventListener('click', function () { startGame(mode, true); });
+  $('btn-again').addEventListener('click', function () { startGame(true); });
   $('btn-home').addEventListener('click', function () { goToStart(true); });
 
   $('btn-leaderboard').addEventListener('click', function () { openLeaderboard(false); });
@@ -1892,16 +1874,6 @@
     } else {
       showOverlay('start');
     }
-  });
-
-  Array.prototype.forEach.call($('board-tabs').children, function (tab) {
-    tab.addEventListener('click', function () {
-      boardTab = tab.dataset.board;
-      Array.prototype.forEach.call($('board-tabs').children, function (other) {
-        other.classList.toggle('is-active', other === tab);
-      });
-      renderLeaderboard();
-    });
   });
 
   $('sound-toggle').addEventListener('click', function () {

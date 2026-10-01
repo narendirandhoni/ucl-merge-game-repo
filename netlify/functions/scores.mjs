@@ -1,16 +1,16 @@
 /* Shared leaderboard for Unify Merge.
  *
  * Phones and the booth laptop all talk to this endpoint, so everyone sees the
- * same board. State is a single JSON document in Netlify Blobs.
+ * same board. There is one game mode, so one list of scores. State is a single
+ * JSON document in Netlify Blobs.
  */
 import { getStore } from '@netlify/blobs';
 
 const KEY = 'leaderboard';
 const MAX_ENTRIES = 50;
 const MAX_SCORE = 500000;
-const MODES = ['sprint', 'endless'];
 
-const empty = () => ({ sprint: [], endless: [], divisionTotals: [0, 0, 0, 0] });
+const empty = () => ({ scores: [], divisionTotals: [0, 0, 0, 0] });
 
 function readStore() {
   return getStore({ name: 'unify-merge', consistency: 'strong' });
@@ -19,9 +19,7 @@ function readStore() {
 function normalise(board) {
   const safe = empty();
   if (!board || typeof board !== 'object') return safe;
-  for (const mode of MODES) {
-    if (Array.isArray(board[mode])) safe[mode] = board[mode].slice(0, MAX_ENTRIES);
-  }
+  if (Array.isArray(board.scores)) safe.scores = board.scores.slice(0, MAX_ENTRIES);
   if (Array.isArray(board.divisionTotals) && board.divisionTotals.length === 4) {
     safe.divisionTotals = board.divisionTotals.map((n) => clampInt(n, 0, 10_000_000));
   }
@@ -71,9 +69,8 @@ export default async (req) => {
     return json({ error: 'invalid json' }, 400);
   }
 
-  const mode = MODES.includes(payload.mode) ? payload.mode : null;
   const name = cleanName(payload.name);
-  if (!mode || !name) return json({ error: 'name and mode are required' }, 400);
+  if (!name) return json({ error: 'name is required' }, 400);
 
   const entry = {
     name,
@@ -85,7 +82,7 @@ export default async (req) => {
 
   const board = normalise(await store.get(KEY, { type: 'json' }));
 
-  board[mode] = [...board[mode], entry]
+  board.scores = [...board.scores, entry]
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_ENTRIES);
 
