@@ -1,0 +1,9 @@
+{
+  "name": "unify-merge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Drop-and-merge game for the Unified Consumption Layer. The game itself is dependency-free; this manifest exists only for the shared-leaderboard function.",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.3"
+  }
+}

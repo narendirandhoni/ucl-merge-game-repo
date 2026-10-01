@@ -1,0 +1,17 @@
+# The game itself is plain HTML, CSS and JS with no build step. The only server
+# side piece is the shared leaderboard function, which Netlify installs and
+# bundles automatically on a git-connected deploy.
+[build]
+  publish = "."
+  command = ""
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
